@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		55F40CA12FEFE1730039A509 /* ComposableArchitecture in Frameworks */ = {isa = PBXBuildFile; productRef = 55F40CA02FEFE1730039A509 /* ComposableArchitecture */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		55A02BA32FEF990F0052DC4F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				55F40CA12FEFE1730039A509 /* ComposableArchitecture in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = WeatherAppTCA;
 			packageProductDependencies = (
+				55F40CA02FEFE1730039A509 /* ComposableArchitecture */,
 			);
 			productName = WeatherAppTCA;
 			productReference = 55A02B952FEF990D0052DC4F /* WeatherAppTCA.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = 55A02B8C2FEF990D0052DC4F;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				55F40C9F2FEFE1730039A509 /* XCRemoteSwiftPackageReference "swift-composable-architecture" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 55A02B962FEF990D0052DC4F /* Products */;
 			projectDirPath = "";
@@ -578,6 +587,27 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		55F40C9F2FEFE1730039A509 /* XCRemoteSwiftPackageReference "swift-composable-architecture" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-composable-architecture";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.26.0;
+			};
+			traits = (
+			);
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		55F40CA02FEFE1730039A509 /* ComposableArchitecture */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 55F40C9F2FEFE1730039A509 /* XCRemoteSwiftPackageReference "swift-composable-architecture" */;
+			productName = ComposableArchitecture;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 55A02B8D2FEF990D0052DC4F /* Project object */;
 }

@@ -1,21 +1,13 @@
-//
-//  ContentView.swift
-//  WeatherAppTCA
-//
-//  Created by Andrey Mityulin on 27.06.2026.
-//
-
 import SwiftUI
+import ComposableArchitecture
 
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
+        WeatherView(
+            store: Store(initialState: WeatherFeature.State()) {
+                WeatherFeature()
+            }
+        )
     }
 }
 
