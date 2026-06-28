@@ -6,14 +6,10 @@
 //
 
 import SwiftUI
+import ComposableArchitecture
 
 struct WeatherDashboardView: View {
-    let hourlyData = [
-        HourlyWeather(time: "10:00", temp: 23, icon: "cloud.sun.rain.fill"),
-        HourlyWeather(time: "11:00", temp: 21, icon: "cloud.bolt.fill", isSelected: true),
-        HourlyWeather(time: "12:00", temp: 22, icon: "cloud.sun.fill"),
-        HourlyWeather(time: "01:00", temp: 19, icon: "moon.stars.fill")
-    ]
+    let store: StoreOf<WeatherDashboardFeature>
     
     var body: some View {
         ZStack {
@@ -26,7 +22,7 @@ struct WeatherDashboardView: View {
                     Spacer()
                     HStack(spacing: 4) {
                         Image(systemName: "mappin")
-                        Text("Minsk")
+                        Text(store.city)
                     }
                     .font(.headline)
                     Spacer()
@@ -36,17 +32,19 @@ struct WeatherDashboardView: View {
                 .padding(.horizontal)
                 
                 // Updating Tag
-                Text("• Updating")
-                    .font(.caption2)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Capsule().stroke(Color.gray, lineWidth: 1))
-                    .foregroundColor(.gray)
+                if store.isUpdating {
+                    Text("• Updating")
+                        .font(.caption2)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().stroke(Color.gray, lineWidth: 1))
+                        .foregroundColor(.gray)
+                }
                 
                 Spacer()
                 
-                // Main Weather Icon (Placeholder for 3D asset)
-                Image(systemName: "cloud.bolt.rain.fill")
+                // Main Weather Icon
+                Image(systemName: store.hourlyData.first?.icon ?? "cloud.bolt.rain.fill")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(height: 180)
@@ -55,19 +53,19 @@ struct WeatherDashboardView: View {
                 
                 // Temp & Description
                 VStack(spacing: 0) {
-                    Text("23°")
+                    Text(store.currentTemp)
                         .font(.system(size: 100, weight: .bold))
                         .foregroundColor(.white)
-                    Text("Thunderclouds")
+                    Text(store.condition)
                         .font(.title3)
                         .foregroundColor(.gray)
                 }
                 
                 // Stats Card
                 HStack {
-                    WeatherStatView(icon: "wind", value: "13 km/h", label: "Wind")
-                    WeatherStatView(icon: "drop.fill", value: "24%", label: "Humidity")
-                    WeatherStatView(icon: "cloud.heavyrain.fill", value: "87%", label: "Rain")
+                    WeatherStatView(icon: "wind", value: store.wind, label: "Wind")
+                    WeatherStatView(icon: "drop.fill", value: store.humidity, label: "Humidity")
+                    WeatherStatView(icon: "cloud.heavyrain.fill", value: store.rainChance, label: "Rain")
                 }
                 .padding()
                 .background(Color.cardDark.opacity(0.5))
@@ -80,18 +78,26 @@ struct WeatherDashboardView: View {
                         .font(.headline)
                         .foregroundColor(.white)
                     Spacer()
-                    Text("7 days >")
-                        .font(.caption)
-                        .foregroundColor(.gray)
+                    Button("7 days >") {
+                        store.send(.openForecast)
+                    }
+                    .font(.caption)
+                    .foregroundColor(.gray)
                 }
                 .padding(.horizontal)
                 .padding(.top, 10)
+                .sheet(store: store.scope(state: \.$forecast, action: \.forecast)) { store in
+                    SevenDayForecastView(store: store)
+                }
                 
                 // Hourly ScrollView
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 15) {
-                        ForEach(hourlyData) { item in
+                        ForEach(store.hourlyData) { item in
                             HourlyWeatherCard(data: item)
+                                .onTapGesture {
+                                    store.send(.hourlyItemTapped(item))
+                                }
                         }
                     }
                     .padding(.horizontal)
@@ -100,9 +106,12 @@ struct WeatherDashboardView: View {
                 Spacer()
             }
         }
+        .onAppear {
+            store.send(.onAppear)
+        }
     }
 }
 
 #Preview {
-    WeatherDashboardView()
+    WeatherDashboardView(store: .init(initialState: .init(), reducer: { }))
 }

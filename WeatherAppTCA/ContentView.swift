@@ -3,11 +3,9 @@ import ComposableArchitecture
 
 struct ContentView: View {
     var body: some View {
-        WeatherView(
-            store: Store(initialState: WeatherFeature.State()) {
-                WeatherFeature()
-            }
-        )
+        WeatherDashboardView(store: Store(initialState: WeatherDashboardFeature.State()) {
+            WeatherDashboardFeature()
+        })
     }
 }
 
