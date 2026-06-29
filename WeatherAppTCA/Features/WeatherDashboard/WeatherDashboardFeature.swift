@@ -126,15 +126,13 @@ struct WeatherDashboardFeature {
                 if let first = models.first {
                     state.currentTemp = "\(Int(first.temperature2m))°"
                     state.condition = WeatherCodeMapper.condition(for: first.weatherCode ?? 0)
+                    state.wind = String(first.windSpeed ?? 0)
+                    state.humidity = "\(first.relativeHumidity2m ?? 0)%"
                 }
                 
                 state.hourlyData = models.map { model in
                     HourlyWeather(model: model, weatherCode: models.first?.weatherCode ?? 0)
                 }
-                
-                state.wind = "Updating..."
-                state.humidity = "Updating..."
-                state.rainChance = "Updating..."
                 return .none
 
             case let .hourlyWeatherResponse(.failure(error)):

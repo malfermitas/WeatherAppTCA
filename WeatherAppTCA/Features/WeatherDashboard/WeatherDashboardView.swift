@@ -16,6 +16,7 @@ struct WeatherDashboardView: View {
             ZStack {
                 Color.bgDark.ignoresSafeArea()
                 
+                
                 VStack(spacing: 20) {
                     // Header
                     HStack {
@@ -32,76 +33,71 @@ struct WeatherDashboardView: View {
                     .foregroundColor(.white)
                     .padding(.horizontal)
                     
-                    // Updating Tag
-                    if store.isUpdating {
-                        Text("• Updating")
-                            .font(.caption2)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Capsule().stroke(Color.gray, lineWidth: 1))
-                            .foregroundColor(.gray)
-                    }
-                    
-                    Spacer()
-                    
-                    // Main Weather Icon
-                    Image(systemName: store.hourlyData.first?.icon ?? "cloud.bolt.rain.fill")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(height: 180)
-                        .symbolRenderingMode(.multicolor)
-                        .shadow(color: .yellow.opacity(0.3), radius: 20)
-                    
-                    // Temp & Description
-                    VStack(spacing: 0) {
-                        Text(store.currentTemp)
-                            .font(.system(size: 100, weight: .bold))
-                            .foregroundColor(.white)
-                        Text(store.condition)
-                            .font(.title3)
-                            .foregroundColor(.gray)
-                    }
-                    
-                    // Stats Card
-                    HStack {
-                        WeatherStatView(icon: "wind", value: store.wind, label: "Wind")
-                        WeatherStatView(icon: "drop.fill", value: store.humidity, label: "Humidity")
-                        WeatherStatView(icon: "cloud.heavyrain.fill", value: store.rainChance, label: "Rain")
-                    }
-                    .padding()
-                    .background(Color.cardDark.opacity(0.5))
-                    .cornerRadius(20)
-                    .padding(.horizontal)
-                    
-                    // Today Forecast Header
-                    HStack {
-                        Text("Today")
-                            .font(.headline)
-                            .foregroundColor(.white)
+                    ScrollView {
                         Spacer()
-                        Button("7 days >") {
-                            store.send(.openForecast)
-                        }
-                        .font(.caption)
-                        .foregroundColor(.gray)
-                    }
-                    .padding(.horizontal)
-                    .padding(.top, 10)
-                    
-                    // Hourly ScrollView
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 15) {
-                            ForEach(store.hourlyData) { item in
-                                HourlyWeatherCard(data: item)
-                                    .onTapGesture {
-                                        store.send(.hourlyItemTapped(item))
-                                    }
+                        HStack {
+                            // Main Weather Icon
+                            Image(systemName: store.hourlyData.first?.icon ?? "cloud.bolt.rain.fill")
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(height: 120)
+                                .symbolRenderingMode(.multicolor)
+                                .shadow(color: .yellow.opacity(0.3), radius: 20)
+                            
+                            // Temp & Description
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(store.currentTemp)
+                                    .font(.system(size: 70, weight: .bold))
+                                    .foregroundColor(.white)
+                                Text(store.condition)
+                                    .font(.title3)
+                                    .foregroundColor(.gray)
                             }
+                            .padding(.leading, 25)
+                        }
+                        .padding()
+                        
+                        // Stats Card
+                        HStack {
+                            WeatherStatView(icon: "wind", value: store.wind, label: "Wind")
+                            WeatherStatView(icon: "drop.fill", value: store.humidity, label: "Humidity")
+                            WeatherStatView(icon: "cloud.heavyrain.fill", value: store.rainChance, label: "Rain")
+                        }
+                        .padding()
+                        .background(Color.cardDark.opacity(0.5))
+                        .cornerRadius(20)
+                        .padding(.horizontal)
+                        
+                        // Today Forecast Header
+                        HStack {
+                            Text("Today")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                            Spacer()
+                            Button("7 days >") {
+                                store.send(.openForecast)
+                            }
+                            .font(.caption)
+                            .foregroundColor(.gray)
                         }
                         .padding(.horizontal)
+                        .padding(.top, 10)
+                        
+                        // Hourly ScrollView
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 15) {
+                                ForEach(store.hourlyData) { item in
+                                    HourlyWeatherCard(data: item)
+                                        .onTapGesture {
+                                            store.send(.hourlyItemTapped(item))
+                                        }
+                                }
+                            }
+                            .padding(.horizontal)
+                        }
+                        
+                        Spacer()
                     }
-                    
-                    Spacer()
                 }
             }
             .onAppear {
