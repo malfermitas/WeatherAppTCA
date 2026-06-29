@@ -30,7 +30,7 @@ struct WeatherForecastFeature {
             case let .setDailyWeather(models, city):
                 state.city = city
                 state.dailyData = models.map { model in
-                    DailyWeather(model: model)
+                    DailyWeather(model: model, weekday: nil)
                 }
                 state.tomorrowHighlight = state.dailyData.count > 1 ? state.dailyData[1] : state.dailyData.first
                 return .none

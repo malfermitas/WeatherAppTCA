@@ -13,24 +13,31 @@ struct SevenDayForecastView: View {
     
     var body: some View {
         ZStack {
-            Color.bgDark.ignoresSafeArea()
+            Color.appBg.ignoresSafeArea()
             
             VStack {
                 // Header
                 HStack {
                     Button(action: { store.send(.goBack) }) {
                         Image(systemName: "chevron.left")
+                            .foregroundColor(.white)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
                     }
                     Spacer()
-                    HStack {
-                        Image(systemName: "calendar")
-                        Text("7 days")
-                    }
-                    .font(.headline)
+                    Text("7-Day Forecast")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(.white)
                     Spacer()
-                    Image(systemName: "ellipsis")
+                    Button(action: {}) {
+                        Image(systemName: "ellipsis")
+                            .foregroundColor(.white)
+                            .padding(10)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
                 }
-                .foregroundColor(.white)
                 .padding()
                 
                 // Tomorrow Highlight Card
@@ -45,7 +52,8 @@ struct SevenDayForecastView: View {
                             
                             VStack(alignment: .leading) {
                                 Text("Tomorrow")
-                                    .foregroundColor(.gray)
+                                    .font(.subheadline)
+                                    .foregroundColor(.white.opacity(0.6))
                                 HStack(alignment: .top, spacing: 0) {
                                     Text("\(tomorrow.meanTemp)")
                                         .font(.system(size: 60, weight: .bold))
@@ -54,55 +62,55 @@ struct SevenDayForecastView: View {
                                         .padding(.top, 10)
                                 }
                                 Text(tomorrow.condition)
-                                    .font(.caption)
-                                    .foregroundColor(.gray)
+                                    .font(.body)
+                                    .foregroundColor(.white.opacity(0.9))
                             }
                             .foregroundColor(.white)
                         }
                         
-                        Divider().background(Color.gray.opacity(0.3))
+                        Divider().background(Color.white.opacity(0.2))
                         
-                        HStack {
+                        HStack(spacing: 20) {
                             WeatherStatView(icon: "wind", value: store.wind, label: "Wind")
                             WeatherStatView(icon: "drop.fill", value: store.humidity, label: "Humidity")
                             WeatherStatView(icon: "cloud.rain.fill", value: store.rainChance, label: "Rain")
                         }
                     }
-                    .padding()
-                    .background(Color.cardDark.opacity(0.5))
-                    .cornerRadius(30)
+                    .glassCard()
                     .padding(.horizontal)
                 }
                 
                 // 7 Day List
-                List {
-                    ForEach(store.dailyData) { day in
-                        HStack {
-                            Text(day.day)
-                                .frame(width: 40, alignment: .leading)
-                            
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(store.dailyData) { day in
                             HStack {
-                                Image(systemName: day.icon)
-                                    .symbolRenderingMode(.multicolor)
-                                Text(day.condition)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            
-                            HStack(spacing: 12) {
+                                Text(day.day)
+                                    .frame(width: 100, alignment: .leading)
+                                    .font(.system(size: 16, weight: .medium))
+                                
+                                HStack {
+                                    Image(systemName: day.icon)
+                                        .symbolRenderingMode(.multicolor)
+                                    Text(day.condition)
+                                        .font(.system(size: 14))
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                
                                 Text("\(day.meanTemp)°")
-                                    .fontWeight(.bold)
+                                    .font(.system(size: 18, weight: .bold))
                             }
-                        }
-                        .foregroundColor(.white)
-                        .padding(.vertical, 8)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .onTapGesture {
-                            store.send(.dayTapped(day))
+                            .foregroundColor(.white)
+                            .padding()
+                            .glassCard()
+                            .onTapGesture {
+                                store.send(.dayTapped(day))
+                            }
                         }
                     }
+                    .padding(.horizontal)
+                    .padding(.top, 20)
                 }
-                .listStyle(.plain)
             }
         }
         .sheet(item: $store.scope(state: \.$selectedDay, action: \.selectedDay)) { store in

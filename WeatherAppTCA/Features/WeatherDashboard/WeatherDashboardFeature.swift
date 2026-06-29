@@ -34,6 +34,8 @@ struct WeatherDashboardFeature {
     @Dependency(\.weatherClient) var weatherClient
     @Dependency(\.locationClient) var locationClient
     
+    private let weekdayFormatter = DateFormatter()
+    
     @Reducer
     enum Path {
         case forecast(WeatherForecastFeature)
@@ -128,6 +130,7 @@ struct WeatherDashboardFeature {
                     state.condition = WeatherCodeMapper.condition(for: first.weatherCode ?? 0)
                     state.wind = String(first.windSpeed ?? 0)
                     state.humidity = "\(first.relativeHumidity2m ?? 0)%"
+                    state.rainChance = "\(first.rain)%"
                 }
                 
                 state.hourlyData = models.map { model in
@@ -141,8 +144,16 @@ struct WeatherDashboardFeature {
                 return .none
                 
             case let .dailyWeatherResponse(.success(models)):
-                state.dailyWeatherForecast = models.map {
-                    DailyWeather(model: $0)
+                state.dailyWeatherForecast = models.map { model in
+                    let weekday = weekday(from: model.time)
+                    let shortDate = shortDate(from: model.time)
+                    return DailyWeather(
+                        day: shortDate,
+                        weekday: weekday,
+                        icon: WeatherCodeMapper.icon(for: model.weatherCode),
+                        condition: WeatherCodeMapper.condition(for: model.weatherCode),
+                        meanTemp: Int(model.temperature2mMean)
+                    )
                 }
                 return .none
 
@@ -174,5 +185,19 @@ struct WeatherDashboardFeature {
             }
         }
         .forEach(\.path, action: \.path)
+    }
+
+    private func weekday(from dateString: String) -> String {
+        weekdayFormatter.dateFormat = "yyyy-MM-dd"
+        guard let date = weekdayFormatter.date(from: dateString) else { return dateString }
+        weekdayFormatter.dateFormat = "EEEE"
+        return weekdayFormatter.string(from: date)
+    }
+
+    private func shortDate(from dateString: String) -> String {
+        weekdayFormatter.dateFormat = "yyyy-MM-dd"
+        guard let date = weekdayFormatter.date(from: dateString) else { return dateString }
+        weekdayFormatter.dateFormat = "MMM d"
+        return weekdayFormatter.string(from: date)
     }
 }
