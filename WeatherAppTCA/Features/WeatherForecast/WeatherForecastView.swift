@@ -9,7 +9,7 @@ import SwiftUI
 import ComposableArchitecture
 
 struct SevenDayForecastView: View {
-    let store: StoreOf<WeatherForecastFeature>
+    @Bindable var store: StoreOf<WeatherForecastFeature>
     
     var body: some View {
         ZStack {
@@ -105,12 +105,14 @@ struct SevenDayForecastView: View {
                 .listStyle(.plain)
             }
         }
-        .sheet(store: store.scope(state: \.$selectedDay, action: \.selectedDay)) { store in
+        .sheet(item: $store.scope(state: \.$selectedDay, action: \.selectedDay)) { store in
             SelectedDayWeatherView(store: store)
         }
     }
 }
 
 #Preview {
-    SevenDayForecastView(store: .init(initialState: .init(), reducer: { }))
+    SevenDayForecastView(store: Store(initialState: WeatherForecastFeature.State()) {
+        WeatherForecastFeature()
+    })
 }

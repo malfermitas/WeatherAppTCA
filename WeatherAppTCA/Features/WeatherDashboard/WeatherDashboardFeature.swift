@@ -4,8 +4,9 @@ import Foundation
 @Reducer
 struct WeatherDashboardFeature {
     @ObservableState
-    struct State: Equatable {
+    struct State {
         var city: String = "Minsk"
+        var shouldUseCurrentLocation: Bool = true
         var currentTemp: String = "--"
         var condition: String = "Loading..."
         var hourlyData: [HourlyWeather] = []
@@ -13,7 +14,8 @@ struct WeatherDashboardFeature {
         var humidity: String = "--"
         var rainChance: String = "--"
         var isUpdating: Bool = false
-        @Presents var forecast: WeatherForecastFeature.State?
+        var dailyWeatherForecast: [DailyWeather] = []
+        var path = StackState<Path.State>()
     }
 
     enum Action {
@@ -26,16 +28,24 @@ struct WeatherDashboardFeature {
         case geocodeResponse(Result<Location, Error>)
         case hourlyItemTapped(HourlyWeather)
         case openForecast
-        case forecast(PresentationAction<WeatherForecastFeature.Action>)
+        case path(StackAction<Path.State, Path.Action>)
     }
 
     @Dependency(\.weatherClient) var weatherClient
     @Dependency(\.locationClient) var locationClient
+    
+    @Reducer
+    enum Path {
+        case forecast(WeatherForecastFeature)
+    }
 
     var body: some Reducer<State, Action> {
         Reduce { state, action in
             switch action {
             case .onAppear:
+                if !state.shouldUseCurrentLocation {
+                    return .send(.fallbackToDefaultCity)
+                }
                 state.isUpdating = true
                 return .run { send in
                     do {
@@ -133,7 +143,9 @@ struct WeatherDashboardFeature {
                 return .none
                 
             case let .dailyWeatherResponse(.success(models)):
-                state.forecast = WeatherForecastFeature.State(city: state.city, dailyData: models.map { DailyWeather(model: $0) }, tomorrowHighlight: models.count > 1 ? DailyWeather(model: models[1]) : DailyWeather(model: models.first!))
+                state.dailyWeatherForecast = models.map {
+                    DailyWeather(model: $0)
+                }
                 return .none
 
             case .dailyWeatherResponse(.failure):
@@ -148,16 +160,21 @@ struct WeatherDashboardFeature {
                 return .none
                 
             case .openForecast:
-                // If forecast data is already fetched, we can show it.
-                // Assuming dailyWeatherResponse already populated it.
+                state.path.append(
+                    .forecast(
+                        WeatherForecastFeature.State(
+                            city: state.city,
+                            dailyData: state.dailyWeatherForecast,
+                            tomorrowHighlight: state.dailyWeatherForecast.count > 1 ? state.dailyWeatherForecast[1] : state.dailyWeatherForecast.first
+                        )
+                    )
+                )
                 return .none
                 
-            case .forecast:
+            case .path:
                 return .none
             }
         }
-        .ifLet(\.$forecast, action: \.forecast) {
-            WeatherForecastFeature()
-        }
+        .forEach(\.path, action: \.path)
     }
 }
