@@ -3,8 +3,8 @@ import ComposableArchitecture
 
 struct ContentView: View {
     var body: some View {
-        WeatherDashboardView(store: Store(initialState: WeatherDashboardFeature.State()) {
-            WeatherDashboardFeature()
+        CitiesListView(store: Store(initialState: CitiesListFeature.State()) {
+            CitiesListFeature()
         })
     }
 }

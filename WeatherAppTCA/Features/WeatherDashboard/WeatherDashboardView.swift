@@ -150,9 +150,8 @@ struct WeatherAdditionalInfoView: View {
     
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.white.opacity(0.1), lineWidth: 1)
-                .shadow(color: Color.white, radius: 2)
+            Color.black.opacity(0)
+                .glassEffect(.clear, in: .containerRelative)
 
             VStack(spacing: 10) {
                 Image(systemName: icon)
@@ -161,6 +160,7 @@ struct WeatherAdditionalInfoView: View {
                     .frame(height: 40)
                     .foregroundColor(.white.opacity(0.8))
                     .font(.system(size: 20))
+                
                 Text(value)
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.white)
@@ -169,6 +169,7 @@ struct WeatherAdditionalInfoView: View {
                     .foregroundColor(.white.opacity(0.6))
             }
         }
+        .containerShape(RoundedRectangle(cornerRadius: 20))
     }
 }
 
@@ -176,9 +177,8 @@ struct WeatherWeeklyInfoView: View {
     let data: DailyWeather
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(Color.white.opacity(0.1), lineWidth: 1)
-                .shadow(color: Color.white, radius: 2)
+            Color.black.opacity(0)
+                .glassEffect(.clear, in: .containerRelative)
 
             HStack(spacing: 10) {
                 VStack(alignment: .leading) {
@@ -209,6 +209,7 @@ struct WeatherWeeklyInfoView: View {
             }
             .padding()
         }
+        .containerShape(RoundedRectangle(cornerRadius: 20))
     }
 }
 
