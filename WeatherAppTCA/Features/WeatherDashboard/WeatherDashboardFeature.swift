@@ -10,6 +10,7 @@ struct WeatherDashboardFeature {
         var currentTemp: String = "--"
         var condition: String = "Loading..."
         var hourlyData: [HourlyWeather] = []
+        var hourlyModels: [HourlyWeatherModel] = []
         var wind: String = "--"
         var humidity: String = "--"
         var rainChance: String = "--"
@@ -22,8 +23,7 @@ struct WeatherDashboardFeature {
         case onAppear
         case locationFetched(latitude: Double, longitude: Double)
         case reverseGeocodeResponse(Result<String, Error>)
-        case hourlyWeatherResponse(Result<[HourlyWeatherModel], Error>)
-        case dailyWeatherResponse(Result<[DailyWeatherModel], Error>) // Need daily data for forecast
+        case weatherResponse(Result<WeatherSnapshot, Error>)
         case fallbackToDefaultCity
         case geocodeResponse(Result<Location, Error>)
         case hourlyItemTapped(HourlyWeather)
@@ -33,9 +33,7 @@ struct WeatherDashboardFeature {
 
     @Dependency(\.weatherClient) var weatherClient
     @Dependency(\.locationClient) var locationClient
-    
-    private let weekdayFormatter = DateFormatter()
-    
+
     @Reducer
     enum Path {
         case forecast(WeatherForecastFeature)
@@ -66,19 +64,12 @@ struct WeatherDashboardFeature {
                     } catch {
                         await send(.reverseGeocodeResponse(.failure(error)))
                     }
-                    
-                    do {
-                        let hourlyModels = try await weatherClient.fetchHourlyWeather(lat, lon, Date())
-                        await send(.hourlyWeatherResponse(.success(hourlyModels)))
-                    } catch {
-                        await send(.hourlyWeatherResponse(.failure(error)))
-                    }
 
                     do {
-                        let dailyModels = try await weatherClient.fetchDailyWeather(lat, lon, Date())
-                        await send(.dailyWeatherResponse(.success(dailyModels)))
+                        let snapshot = try await weatherClient.fetchWeather(lat, lon)
+                        await send(.weatherResponse(.success(snapshot)))
                     } catch {
-                        await send(.dailyWeatherResponse(.failure(error)))
+                        await send(.weatherResponse(.failure(error)))
                     }
                 }
 
@@ -105,16 +96,10 @@ struct WeatherDashboardFeature {
                 state.city = location.name
                 return .run { send in
                     do {
-                        let hourlyModels = try await weatherClient.fetchHourlyWeather(location.latitude, location.longitude, Date())
-                        await send(.hourlyWeatherResponse(.success(hourlyModels)))
+                        let snapshot = try await weatherClient.fetchWeather(location.latitude, location.longitude)
+                        await send(.weatherResponse(.success(snapshot)))
                     } catch {
-                        await send(.hourlyWeatherResponse(.failure(error)))
-                    }
-                    do {
-                        let dailyModels = try await weatherClient.fetchDailyWeather(location.latitude, location.longitude, Date())
-                        await send(.dailyWeatherResponse(.success(dailyModels)))
-                    } catch {
-                        await send(.dailyWeatherResponse(.failure(error)))
+                        await send(.weatherResponse(.failure(error)))
                     }
                 }
 
@@ -123,63 +108,48 @@ struct WeatherDashboardFeature {
                 state.condition = "Error: \(error.localizedDescription)"
                 return .none
 
-            case let .hourlyWeatherResponse(.success(models)):
+            case let .weatherResponse(.success(snapshot)):
                 state.isUpdating = false
-                if let first = models.first {
-                    state.currentTemp = "\(Int(first.temperature2m))°"
-                    state.condition = WeatherCodeMapper.condition(for: first.weatherCode ?? 0)
-                    state.wind = String(first.windSpeed ?? 0)
-                    state.humidity = "\(first.relativeHumidity2m ?? 0)%"
-                    state.rainChance = "\(first.rain)%"
-                }
-                
-                state.hourlyData = models.map { model in
-                    HourlyWeather(model: model, weatherCode: models.first?.weatherCode ?? 0)
+                state.condition = WeatherCodeMapper.condition(for: snapshot.current.weatherCode)
+                state.currentTemp = "\(Int(snapshot.current.temperature))°"
+                state.humidity = "\(Int(snapshot.current.humidity))%"
+                state.rainChance = String(format: "%.1f mm", snapshot.current.precipitation)
+                state.wind = "\(Int(snapshot.daily.first?.windSpeed10mMax ?? 0)) m/s"
+
+                state.hourlyModels = snapshot.hourly
+                state.hourlyData = Self.upcomingHours(snapshot.hourly).map { HourlyWeather(model: $0) }
+
+                state.dailyWeatherForecast = snapshot.daily.map { model in
+                    DailyWeather(model: model, weekday: nil)
                 }
                 return .none
 
-            case let .hourlyWeatherResponse(.failure(error)):
+            case let .weatherResponse(.failure(error)):
                 state.isUpdating = false
                 state.condition = "Error: \(error.localizedDescription)"
                 return .none
-                
-            case let .dailyWeatherResponse(.success(models)):
-                state.dailyWeatherForecast = models.map { model in
-                    let weekday = weekday(from: model.time)
-                    let shortDate = shortDate(from: model.time)
-                    return DailyWeather(
-                        day: shortDate,
-                        weekday: weekday,
-                        icon: WeatherCodeMapper.icon(for: model.weatherCode),
-                        condition: WeatherCodeMapper.condition(for: model.weatherCode),
-                        meanTemp: Int(model.temperature2mMean)
-                    )
-                }
-                return .none
-
-            case .dailyWeatherResponse(.failure):
-                return .none
 
             case let .hourlyItemTapped(item):
-                state.hourlyData = state.hourlyData.map { 
+                state.hourlyData = state.hourlyData.map {
                     var updated = $0
                     updated.isSelected = ($0.id == item.id)
                     return updated
                 }
                 return .none
-                
+
             case .openForecast:
                 state.path.append(
                     .forecast(
                         WeatherForecastFeature.State(
                             city: state.city,
                             dailyData: state.dailyWeatherForecast,
-                            tomorrowHighlight: state.dailyWeatherForecast.count > 1 ? state.dailyWeatherForecast[1] : state.dailyWeatherForecast.first
+                            tomorrowHighlight: state.dailyWeatherForecast.count > 1 ? state.dailyWeatherForecast[1] : state.dailyWeatherForecast.first,
+                            hourly: state.hourlyModels
                         )
                     )
                 )
                 return .none
-                
+
             case .path:
                 return .none
             }
@@ -187,17 +157,18 @@ struct WeatherDashboardFeature {
         .forEach(\.path, action: \.path)
     }
 
-    private func weekday(from dateString: String) -> String {
-        weekdayFormatter.dateFormat = "yyyy-MM-dd"
-        guard let date = weekdayFormatter.date(from: dateString) else { return dateString }
-        weekdayFormatter.dateFormat = "EEEE"
-        return weekdayFormatter.string(from: date)
-    }
-
-    private func shortDate(from dateString: String) -> String {
-        weekdayFormatter.dateFormat = "yyyy-MM-dd"
-        guard let date = weekdayFormatter.date(from: dateString) else { return dateString }
-        weekdayFormatter.dateFormat = "MMM d"
-        return weekdayFormatter.string(from: date)
+    private static func upcomingHours(_ models: [HourlyWeatherModel], limit: Int = 24) -> [HourlyWeatherModel] {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let now = Date()
+        return models
+            .compactMap { model -> (Date, HourlyWeatherModel)? in
+                guard let date = formatter.date(from: model.time) else { return nil }
+                return (date, model)
+            }
+            .filter { $0.0 >= now }
+            .sorted { $0.0 < $1.0 }
+            .prefix(limit)
+            .map { $0.1 }
     }
 }

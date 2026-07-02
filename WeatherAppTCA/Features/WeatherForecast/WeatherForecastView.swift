@@ -85,7 +85,7 @@ struct SevenDayForecastView: View {
                     VStack(spacing: 12) {
                         ForEach(store.dailyData) { day in
                             HStack {
-                                Text(day.day)
+                                Text(day.formattedDate)
                                     .frame(width: 100, alignment: .leading)
                                     .font(.system(size: 16, weight: .medium))
                                 

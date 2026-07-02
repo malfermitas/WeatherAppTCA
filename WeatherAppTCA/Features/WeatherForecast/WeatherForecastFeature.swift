@@ -11,7 +11,20 @@ struct WeatherForecastFeature {
         var wind: String = "--"
         var humidity: String = "--"
         var rainChance: String = "--"
+        var hourly: [HourlyWeatherModel] = []
         @Presents var selectedDay: SelectedDayWeatherFeature.State?
+
+        init(
+            city: String = "",
+            dailyData: [DailyWeather] = [],
+            tomorrowHighlight: DailyWeather? = nil,
+            hourly: [HourlyWeatherModel] = []
+        ) {
+            self.city = city
+            self.dailyData = dailyData
+            self.tomorrowHighlight = tomorrowHighlight
+            self.hourly = hourly
+        }
     }
 
     enum Action {
@@ -36,7 +49,11 @@ struct WeatherForecastFeature {
                 return .none
                 
             case let .dayTapped(day):
-                state.selectedDay = SelectedDayWeatherFeature.State(city: state.city, day: day)
+                state.selectedDay = SelectedDayWeatherFeature.State(
+                    city: state.city,
+                    day: day,
+                    hourly: state.hourly
+                )
                 return .none
                 
             case .selectedDay:

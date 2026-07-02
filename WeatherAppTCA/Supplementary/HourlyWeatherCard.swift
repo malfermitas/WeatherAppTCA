@@ -16,7 +16,7 @@ struct HourlyWeatherCard: View {
                 .glassEffect(.clear, in: .containerRelative)
             
             VStack(spacing: 12) {
-                Text(data.time)
+                Text(data.displayTime)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(.white.opacity(0.7))
                 
