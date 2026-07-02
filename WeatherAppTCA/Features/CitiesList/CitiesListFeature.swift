@@ -12,6 +12,8 @@ struct CitiesListFeature {
         var searchText: String = ""
         var searchResults: [SearchResult] = []
         var isSearchLoading: Bool = false
+        var isAddingCurrentLocation: Bool = false
+        var locationError: String?
         var path = StackState<Path.State>()
     }
 
@@ -32,15 +34,20 @@ struct CitiesListFeature {
 
     enum Action {
         case onAppear
+        case refresh
         case addCity(String)
         case removeCity(atOffsets: IndexSet)
         case cityTapped(String)
+        case retryWeather(String)
         case cityWeatherLoaded(String, Result<(temperature: Double, weatherCode: Int), Error>)
         case presentSearch
         case dismissSearch
         case searchTextChanged(String)
         case searchResultsLoaded(Result<[SearchResult], Error>)
         case addCityFromSearch(SearchResult)
+        case addCityByCurrentLocation
+        case currentLocationCityLoaded(Result<(name: String, temperature: Double, weatherCode: Int), Error>)
+        case dismissLocationError
         case path(StackAction<Path.State, Path.Action>)
     }
 
@@ -50,6 +57,7 @@ struct CitiesListFeature {
     }
 
     @Dependency(\.weatherClient) var weatherClient
+    @Dependency(\.locationClient) var locationClient
     @Dependency(\.continuousClock) var clock
 
     var body: some Reducer<State, Action> {
@@ -59,7 +67,15 @@ struct CitiesListFeature {
                 let cities = state.cities
                 return .run { send in
                     for city in cities {
-                        await fetchWeather(for: city, send: send)
+                        await loadWeather(for: city, send: send)
+                    }
+                }
+
+            case .refresh:
+                let cities = state.cities
+                return .run { send in
+                    for city in cities {
+                        await loadWeather(for: city, send: send)
                     }
                 }
 
@@ -67,7 +83,7 @@ struct CitiesListFeature {
                 guard !state.cities.contains(city) else { return .none }
                 state.cities.append(city)
                 return .run { send in
-                    await fetchWeather(for: city, send: send)
+                    await loadWeather(for: city, send: send)
                 }
 
             case let .removeCity(offsets):
@@ -84,6 +100,13 @@ struct CitiesListFeature {
                     )
                 )
                 return .none
+
+            case let .retryWeather(city):
+                guard state.cities.contains(city) else { return .none }
+                state.cityWeather[city] = nil
+                return .run { send in
+                    await loadWeather(for: city, send: send)
+                }
 
             case let .cityWeatherLoaded(city, .success(weather)):
                 state.cityWeather[city] = CityWeatherInfo(
@@ -117,6 +140,47 @@ struct CitiesListFeature {
                 state.isSearchLoading = false
                 return .cancel(id: SearchID())
 
+            case .addCityByCurrentLocation:
+                guard !state.isAddingCurrentLocation else { return .none }
+                state.isAddingCurrentLocation = true
+                return .run { send in
+                    do {
+                        let (lat, lon) = try await locationClient.requestLocation()
+                        let cityName = try await weatherClient.reverseGeocode(lat, lon)
+                        let snapshot = try await weatherClient.fetchWeather(lat, lon)
+                        await send(.currentLocationCityLoaded(.success((
+                            name: cityName,
+                            temperature: snapshot.current.temperature,
+                            weatherCode: snapshot.current.weatherCode
+                        ))))
+                    } catch {
+                        await send(.currentLocationCityLoaded(.failure(error)))
+                    }
+                }
+                .cancellable(id: AddingCurrentLocationID())
+
+            case let .currentLocationCityLoaded(.success(result)):
+                state.isAddingCurrentLocation = false
+                let cityName = result.name
+                guard !state.cities.contains(cityName) else { return .none }
+                state.cities.append(cityName)
+                state.cityWeather[cityName] = CityWeatherInfo(
+                    temperature: "\(Int(result.temperature))°",
+                    condition: WeatherCodeMapper.condition(for: result.weatherCode),
+                    icon: WeatherCodeMapper.icon(for: result.weatherCode),
+                    weatherCode: result.weatherCode
+                )
+                return .none
+
+            case let .currentLocationCityLoaded(.failure(error)):
+                state.isAddingCurrentLocation = false
+                state.locationError = error.localizedDescription
+                return .none
+
+            case .dismissLocationError:
+                state.locationError = nil
+                return .none
+
             case let .searchTextChanged(text):
                 state.searchText = text
                 guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
@@ -129,20 +193,15 @@ struct CitiesListFeature {
                     try await self.clock.sleep(for: .milliseconds(400))
                     do {
                         let location = try await self.weatherClient.geocode(text)
-                        let hourlyModels = try await self.weatherClient.fetchHourlyWeather(
-                            location.latitude, location.longitude, Date()
+                        let snapshot = try await self.weatherClient.fetchWeather(
+                            location.latitude, location.longitude
                         )
-                        let weatherInfo: CityWeatherInfo
-                        if let first = hourlyModels.first {
-                            weatherInfo = CityWeatherInfo(
-                                temperature: "\(Int(first.temperature2m))°",
-                                condition: WeatherCodeMapper.condition(for: first.weatherCode ?? 0),
-                                icon: WeatherCodeMapper.icon(for: first.weatherCode ?? 0),
-                                weatherCode: first.weatherCode ?? 0
-                            )
-                        } else {
-                            weatherInfo = CityWeatherInfo()
-                        }
+                        let weatherInfo = CityWeatherInfo(
+                            temperature: "\(Int(snapshot.current.temperature))°",
+                            condition: WeatherCodeMapper.condition(for: snapshot.current.weatherCode),
+                            icon: WeatherCodeMapper.icon(for: snapshot.current.weatherCode),
+                            weatherCode: snapshot.current.weatherCode
+                        )
                         let result = SearchResult(
                             name: location.name,
                             latitude: location.latitude,
@@ -187,22 +246,20 @@ struct CitiesListFeature {
         .forEach(\.path, action: \.path)
     }
 
-    private func fetchWeather(for city: String, send: Send<Action>) async {
+    private func loadWeather(for city: String, send: Send<Action>) async {
         do {
             let location = try await weatherClient.geocode(city)
-            let hourlyModels = try await weatherClient.fetchHourlyWeather(
-                location.latitude, location.longitude, Date()
-            )
-            if let first = hourlyModels.first {
-                await send(.cityWeatherLoaded(city, .success((
-                    temperature: first.temperature2m,
-                    weatherCode: first.weatherCode ?? 0
-                ))))
-            }
+            let snapshot = try await weatherClient.fetchWeather(location.latitude, location.longitude)
+            await send(.cityWeatherLoaded(city, .success((
+                temperature: snapshot.current.temperature,
+                weatherCode: snapshot.current.weatherCode
+            ))))
         } catch {
             await send(.cityWeatherLoaded(city, .failure(error)))
         }
     }
 
     private struct SearchID: nonisolated Hashable {}
+
+    private struct AddingCurrentLocationID: nonisolated Hashable {}
 }
