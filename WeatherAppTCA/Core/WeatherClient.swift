@@ -15,9 +15,7 @@ struct WeatherClient {
     @DependencyEndpoint
     var reverseGeocode: @Sendable (_ latitude: Double, _ longitude: Double) async throws -> String
     @DependencyEndpoint
-    var fetchDailyWeather: @Sendable (_ latitude: Double, _ longitude: Double, _ date: Date) async throws -> [DailyWeatherModel]
-    @DependencyEndpoint
-    var fetchHourlyWeather: @Sendable (_ latitude: Double, _ longitude: Double, _ date: Date) async throws -> [HourlyWeatherModel]
+    var fetchWeather: @Sendable (_ latitude: Double, _ longitude: Double) async throws -> WeatherSnapshot
 }
 
 extension WeatherClient: DependencyKey {
@@ -46,28 +44,21 @@ extension WeatherClient: DependencyKey {
             }
             return item.placemark.locality ?? item.placemark.name ?? "Current Location"
         },
-        fetchDailyWeather: { latitude, longitude, _ in
-            let forecastUrlString = "https://api.open-meteo.com/v1/forecast?latitude=\(latitude)&longitude=\(longitude)&daily=sunrise,sunset,uv_index_max,weather_code,temperature_2m_mean&hourly=temperature_2m,rain,uv_index,visibility&current=temperature_2m,weather_code&timezone=auto&wind_speed_unit=ms&forecast_hours=12"
+        fetchWeather: { latitude, longitude in
+            let daily = "sunrise,sunset,uv_index_max,weather_code,temperature_2m_mean,temperature_2m_max,temperature_2m_min,uv_index_clear_sky_max,rain_sum,wind_speed_10m_max,wind_gusts_10m_max"
+            let hourly = "temperature_2m,relative_humidity_2m,weather_code"
+            let current = "temperature_2m,weather_code,precipitation,rain,relative_humidity_2m"
+            let forecastUrlString = "https://api.open-meteo.com/v1/forecast?latitude=\(latitude)&longitude=\(longitude)&daily=\(daily)&hourly=\(hourly)&current=\(current)&timezone=auto&wind_speed_unit=ms"
             guard let forecastUrl = URL(string: forecastUrlString) else {
                 throw URLError(.badURL)
             }
-            
+
             let (forecastData, _) = try await URLSession.shared.data(from: forecastUrl)
             let response = try JSONDecoder().decode(WeatherResponse.self, from: forecastData)
-            return Array(response.daily)
-        },
-        fetchHourlyWeather: { latitude, longitude, _ in
-            let forecastUrlString = "https://api.open-meteo.com/v1/forecast?latitude=\(latitude)&longitude=\(longitude)&daily=sunrise,sunset,uv_index_max,weather_code,temperature_2m_mean&hourly=temperature_2m,rain,uv_index,visibility&current=temperature_2m,weather_code&timezone=auto&wind_speed_unit=ms&forecast_hours=12"
-            guard let forecastUrl = URL(string: forecastUrlString) else {
-                throw URLError(.badURL)
-            }
-            
-            let (forecastData, _) = try await URLSession.shared.data(from: forecastUrl)
-            let response = try JSONDecoder().decode(WeatherResponse.self, from: forecastData)
-            return Array(response.hourly)
+            return response.snapshot
         }
     )
-    
+
     static let mockValue = Self(
         geocode: { city in
             Location(latitude: 53.9006, longitude: 27.5590, name: city)
@@ -75,36 +66,58 @@ extension WeatherClient: DependencyKey {
         reverseGeocode: { _, _ in
             "Minsk"
         },
-        fetchDailyWeather: { _, _, _ in
-            [
-                DailyWeatherModel(time: "2026-06-28", sunrise: "05:51", sunset: "23:11", uvIndexMax: 5.6, weatherCode: 0, temperature2mMean: 23.2),
-                DailyWeatherModel(time: "2026-06-29", sunrise: "05:51", sunset: "23:11", uvIndexMax: 6.6, weatherCode: 1, temperature2mMean: 26.0),
-                DailyWeatherModel(time: "2026-06-30", sunrise: "05:52", sunset: "23:10", uvIndexMax: 6.4, weatherCode: 61, temperature2mMean: 24.6),
-                DailyWeatherModel(time: "2026-07-01", sunrise: "05:53", sunset: "23:10", uvIndexMax: 6.6, weatherCode: 95, temperature2mMean: 24.4),
-                DailyWeatherModel(time: "2026-07-02", sunrise: "05:53", sunset: "23:10", uvIndexMax: 6.5, weatherCode: 3, temperature2mMean: 26.2),
-                DailyWeatherModel(time: "2026-07-03", sunrise: "05:54", sunset: "23:09", uvIndexMax: 6.1, weatherCode: 3, temperature2mMean: 27.5),
-                DailyWeatherModel(time: "2026-07-04", sunrise: "05:55", sunset: "23:09", uvIndexMax: 6.5, weatherCode: 3, temperature2mMean: 28.9)
-            ]
-        },
-        fetchHourlyWeather: { _, _, _ in
-            return [
-                HourlyWeatherModel(time: "12:00", temperature2m: 23.5, rain: 0.0, uvIndex: 3.6, visibility: 41660, weatherCode: 0),
-                HourlyWeatherModel(time: "13:00", temperature2m: 24.1, rain: 0.0, uvIndex: 4.3, visibility: 18720, weatherCode: 0),
-                HourlyWeatherModel(time: "14:00", temperature2m: 25.1, rain: 0.0, uvIndex: 5.1, visibility: 46400, weatherCode: 1),
-                HourlyWeatherModel(time: "15:00", temperature2m: 26.0, rain: 0.0, uvIndex: 5.6, visibility: 46380, weatherCode: 1),
-                HourlyWeatherModel(time: "16:00", temperature2m: 26.4, rain: 0.0, uvIndex: 4.2, visibility: 19160, weatherCode: 1),
-                HourlyWeatherModel(time: "17:00", temperature2m: 27.3, rain: 0.4, uvIndex: 4.1, visibility: 33160, weatherCode: 61),
-                HourlyWeatherModel(time: "18:00", temperature2m: 27.7, rain: 0.0, uvIndex: 3.2, visibility: 7400, weatherCode: 61),
-                HourlyWeatherModel(time: "19:00", temperature2m: 25.0, rain: 0.0, uvIndex: 4.7, visibility: 4540, weatherCode: 0),
-                HourlyWeatherModel(time: "20:00", temperature2m: 24.7, rain: 0.0, uvIndex: 3.2, visibility: 5500, weatherCode: 0),
-                HourlyWeatherModel(time: "21:00", temperature2m: 25.4, rain: 0.0, uvIndex: 2.4, visibility: 14260, weatherCode: 0),
-                HourlyWeatherModel(time: "22:00", temperature2m: 25.1, rain: 0.0, uvIndex: 1.4, visibility: 38640, weatherCode: 0),
-                HourlyWeatherModel(time: "23:00", temperature2m: 24.5, rain: 0.0, uvIndex: 0.6, visibility: 12620, weatherCode: 0)
-            ]
+        fetchWeather: { _, _ in
+            Self.makeMockSnapshot()
         }
     )
-    
+
     static var previewValue = Self.mockValue
+
+    static func makeMockSnapshot() -> WeatherSnapshot {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        let now = Date()
+        let startOfDay = calendar.startOfDay(for: now)
+
+        let dayFormatter = DateFormatter()
+        dayFormatter.dateFormat = "yyyy-MM-dd"
+        let hourFormatter = DateFormatter()
+        hourFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+
+        let dailyCodes = [0, 1, 61, 3, 95, 45, 2]
+        let daily: [DailyWeatherModel] = (0..<7).map { d in
+            let day = calendar.date(byAdding: .day, value: d, to: startOfDay)!
+            return DailyWeatherModel(
+                time: dayFormatter.string(from: day),
+                sunrise: "05:5\(d % 10)",
+                sunset: "21:0\(d % 10)",
+                uvIndexMax: 4.0 + Double(d),
+                weatherCode: dailyCodes[d % dailyCodes.count],
+                temperature2mMean: 20.0 + Double(d),
+                temperature2mMax: 25.0 + Double(d),
+                temperature2mMin: 15.0 + Double(d),
+                rainSum: Double(d % 3) * 0.5,
+                windSpeed10mMax: 3.0 + Double(d)
+            )
+        }
+
+        let hourlyCodes = [0, 1, 2, 3, 61, 0]
+        let hourly: [HourlyWeatherModel] = (0..<168).map { h in
+            let date = calendar.date(byAdding: .hour, value: h, to: startOfDay)!
+            return HourlyWeatherModel(
+                time: hourFormatter.string(from: date),
+                temperature2m: 15.0 + 10.0 * sin(Double(h) / 24.0 * .pi),
+                relativeHumidity2m: 50.0 + Double(h % 30),
+                weatherCode: hourlyCodes[h % hourlyCodes.count]
+            )
+        }
+
+        return WeatherSnapshot(
+            current: CurrentWeather(temperature: 22.0, weatherCode: 0, precipitation: 0.0, rain: 0.0, humidity: 55.0),
+            hourly: hourly,
+            daily: daily
+        )
+    }
 }
 
 extension DependencyValues {

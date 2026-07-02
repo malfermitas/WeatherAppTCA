@@ -1,10 +1,8 @@
 import Foundation
 
-struct HourlyWeatherModel {
+struct HourlyWeatherModel: Equatable {
     let time: String
     let temperature2m: Double
-    let rain: Double
-    let uvIndex: Double
-    let visibility: Double
-    let weatherCode: Int?
+    let relativeHumidity2m: Double
+    let weatherCode: Int
 }
